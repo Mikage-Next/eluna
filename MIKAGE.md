@@ -1,0 +1,26 @@
+# Mikage fork notes
+
+This is Mikage's fork of [xmoezzz/eluna](https://github.com/xmoezzz/eluna), shared by Mikage's Rust engine runtimes that play E-mote models. Work happens on branch `mikage`; `main` mirrors upstream (9a00029). Upstream's licence (MPL-2.0) applies unchanged.
+
+## What the fork adds
+
+These changes came from the copy silky-rs vendors, where they were needed for the 2024 Silky Engine models (PSB v4).
+
+| Change | Where |
+|---|---|
+| `PlayTimeline` without the parallel flag stops the other main timelines but leaves difference timelines (faces) playing. A game sets the face before the pose, and the face must stay. | `runtime.rs` |
+| PSB v4: the header encrypts 0x30 bytes and carries the extra chunk tables. `rawMeshList` of a mesh combinator may be an extra resource. | `psb/mod.rs`, `emote.rs` |
+| A motion with its own `parameterize` takes its time from that variable; a null or negative `parameterize` on a layer is ignored. | `emote.rs` |
+| A type-0 key followed by more keys hides the layer until the next key. | `emote.rs` |
+| Root layers of a nested scope take their stencil owner from the enclosing type-3 layer. | `emote.rs` |
+| Icons on mesh-transform layers hang from their `originX`/`originY`. | `emote.rs` |
+
+## Testing
+
+```sh
+cargo test
+```
+
+Two upstream tests already fail on `main` and still fail here:
+`runtime::reverse_parity_tests::timeline_hold_markers_do_not_pollute_authored_ranges`
+and `vertex::tests::builds_single_cell_strip`.

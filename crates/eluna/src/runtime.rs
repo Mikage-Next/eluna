@@ -2585,6 +2585,13 @@ impl EmotePlayerControl for ElunaPlayer {
                 .active_timelines
                 .keys()
                 .filter(|active_name| active_name.as_str() != name)
+                // Difference timelines (faces) keep playing.
+                .filter(|active_name| {
+                    !self
+                        .timelines
+                        .get(active_name.as_str())
+                        .is_some_and(|timeline| timeline.is_difference)
+                })
                 .cloned()
                 .collect();
             for old in old_main {

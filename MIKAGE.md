@@ -14,6 +14,8 @@ These changes came from the copy silky-rs vendors, where they were needed for th
 | A type-0 key followed by more keys hides the layer until the next key. | `emote.rs` |
 | Root layers of a nested scope take their stencil owner from the enclosing type-3 layer. | `emote.rs` |
 | Icons on mesh-transform layers hang from their `originX`/`originY`. | `emote.rs` |
+| A stencil source still writes its shape when its own opacity is 0 (`shape_visible`, a `トリミング枠` frame clipping the whole picture). | `emote.rs` |
+| Children of a layer at a type-0 gap still draw with the held state (a group whose keys are all type 0 only places its parts). | `emote.rs` |
 
 ## Testing
 

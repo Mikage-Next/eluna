@@ -4822,6 +4822,14 @@ fn travel_layer_at(
     let mut draw_ctx = ctx.clone();
     let mut child_ctx = ctx.clone();
     let sync_child_shape = (ctx.mesh_sync_child & 0x8) != 0;
+    // A mesh layer without the shape-sync bit (meshSyncChildMask & 8) does not
+    // pass any mesh down to its children, including the one it inherited.
+    // Before, kimaten2's crown (a child of the front-hair mesh, which has
+    // mask 0) got the hair's patch sampled in its own small frame, so it
+    // bent and moved with the hair sway; in the original it stays still.
+    if ctx.mesh_transform == 1 && !sync_child_shape {
+        child_ctx.mesh_patch = None;
+    }
     let layer_mesh_parameter = if sync_child_shape {
         layer_parameter_id(&layer, parameter_table)
     } else {

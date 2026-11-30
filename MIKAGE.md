@@ -16,6 +16,7 @@ These changes came from the copy silky-rs vendors, where they were needed for th
 | Icons on mesh-transform layers hang from their `originX`/`originY`. | `emote.rs` |
 | A stencil source still writes its shape when its own opacity is 0 (`shape_visible`, a `トリミング枠` frame clipping the whole picture). | `emote.rs` |
 | Children of a layer at a type-0 gap still draw with the held state (a group whose keys are all type 0 only places its parts). | `emote.rs` |
+| A mesh-transform layer without the shape-sync bit (`meshSyncChildMask & 8`) passes no mesh to its children. Otherwise a part under such a layer (きまぐれテンプテーション2's crown under the front hair) took the hair's mesh in its own frame and bent and bobbed with the sway. | `emote.rs` |
 
 ## Testing
 

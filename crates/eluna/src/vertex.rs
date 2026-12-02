@@ -268,22 +268,18 @@ mod tests {
         assert_eq!(batch.primitive_count_per_strip, 2);
         assert_eq!(batch.strips, vec![0..4]);
         assert_eq!(batch.vertices.len(), 4);
-        assert_eq!(
-            batch.vertices[0],
-            EmoteVertex::new(0.0, 0.0, 0xffff0000, 0.0, 0.0)
-        );
-        assert_eq!(
-            batch.vertices[1],
-            EmoteVertex::new(0.0, 20.0, 0xff0000ff, 0.0, 0.1)
-        );
-        assert_eq!(
-            batch.vertices[2],
-            EmoteVertex::new(10.0, 0.0, 0xff00ff00, 0.1, 0.0)
-        );
-        assert_eq!(
-            batch.vertices[3],
-            EmoteVertex::new(10.0, 20.0, 0xffffffff, 0.1, 0.1)
-        );
+        // UVs are scaled by the texture-size reciprocal, as the driver does:
+        // 20 * (1 / 200) is 0.099999994 in f32, not 0.1.
+        let expected = [
+            (0.0, 0.0, 0xffff0000, 0.0, 0.0),
+            (0.0, 20.0, 0xff0000ff, 0.0, 0.1),
+            (10.0, 0.0, 0xff00ff00, 0.1, 0.0),
+            (10.0, 20.0, 0xffffffff, 0.1, 0.1),
+        ];
+        for (v, (x, y, c, u, tv)) in batch.vertices.iter().zip(expected) {
+            assert_eq!((v.x, v.y, v.z, v.diffuse_argb), (x, y, 0.0, c));
+            assert!((v.u - u).abs() < 1.0e-6 && (v.v - tv).abs() < 1.0e-6, "{v:?}");
+        }
     }
 
     #[test]

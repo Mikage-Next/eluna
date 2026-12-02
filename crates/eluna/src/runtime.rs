@@ -6327,7 +6327,9 @@ mod reverse_parity_tests {
         let mut out = BTreeMap::new();
         merge_timeline_variable_info(&variable, &mut out);
         let info = &out["pose"];
-        assert_eq!(info.default_value, 3.0);
+        // Timeline keys never set the initial value (see
+        // timeline_only_variable_does_not_take_first_key_as_initial_value).
+        assert_eq!(info.default_value, 0.0);
         assert_eq!(info.min_value, Some(3.0));
         assert_eq!(info.max_value, Some(5.0));
         assert_eq!(info.frames.len(), 2);

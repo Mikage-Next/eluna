@@ -29,6 +29,4 @@ Checked against the original `emotedriver.dll` under Wine on きまぐれテン�
 cargo test
 ```
 
-Two upstream tests already fail on `main` and still fail here:
-`runtime::reverse_parity_tests::timeline_hold_markers_do_not_pollute_authored_ranges`
-and `vertex::tests::builds_single_cell_strip`.
+All tests pass. Two upstream tests had stale expectations and were fixed here: `timeline_hold_markers_do_not_pollute_authored_ranges` still expected a timeline's first key as the variable's default (upstream itself later made it 0), and `builds_single_cell_strip` compared reciprocal-scaled UVs (0.099999994) to 0.1 exactly.

@@ -2825,6 +2825,12 @@ fn sprite_vertices(sprite: &EmoteStaticSprite) -> Vec<GpuSpriteVertex> {
     if let Some(mesh) = &sprite.mesh {
         return mesh_sprite_vertices(sprite, mesh);
     }
+    // A plain quad under deforming ancestors bends with them: give it a
+    // flat grid as fine as the nearest ancestor's mesh.
+    if let Some(entry) = sprite.mesh_chain.last() {
+        let flat = eluna::EmoteMeshPatch::identity(entry.patch.division_x, entry.patch.division_y);
+        return mesh_sprite_vertices(sprite, &flat);
+    }
 
     let left = sprite.left();
     let right = sprite.right();
@@ -2905,10 +2911,16 @@ fn transform_sprite_point(sprite: &EmoteStaticSprite, point: [f32; 2]) -> [f32; 
         sprite.center_y + dx * sin + dy * cos,
     ];
     let m = sprite.world_transform;
-    [
+    let mut world = [
         m[0] * local[0] + m[1] * local[1] + m[4],
         m[2] * local[0] + m[3] * local[1] + m[5],
-    ]
+    ];
+    for entry in sprite.mesh_chain.iter().rev() {
+        if let Some(p) = entry.warp_world_point(world) {
+            world = p;
+        }
+    }
+    world
 }
 
 fn mesh_sprite_vertices(

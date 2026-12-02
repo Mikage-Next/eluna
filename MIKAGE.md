@@ -16,7 +16,12 @@ These changes came from the copy silky-rs vendors, where they were needed for th
 | Icons on mesh-transform layers hang from their `originX`/`originY`. | `emote.rs` |
 | A stencil source still writes its shape when its own opacity is 0 (`shape_visible`, a `トリミング枠` frame clipping the whole picture). | `emote.rs` |
 | Children of a layer at a type-0 gap still draw with the held state (a group whose keys are all type 0 only places its parts). | `emote.rs` |
-| A mesh-transform layer without the shape-sync bit (`meshSyncChildMask & 8`) passes no mesh to its children. Otherwise a part under such a layer (きまぐれテンプテーション2's crown under the front hair) took the hair's mesh in its own frame and bent and bobbed with the sway. | `emote.rs` |
+| Ancestor meshes reach descendants only through the mesh chain, each warping in its own layer's frame (`EmoteStaticSprite::mesh_chain`; a renderer applies it after `world_transform`). The chain entry of a shape-sync layer is its own patch plus the combinator child deltas. Before, patches of different layers were summed into one and sampled in the wrong frame: parts drifted 10 to 50 px in tilted poses, the physics anchors were up to 13 px off, and きまぐれテンプテーション2's crown bobbed with the front-hair sway. | `emote.rs` |
+| Mesh coordinate sync (`meshSyncChildMask & 1`) moves a frame without a coordinate from the origin, so the face group follows the head's up/down mesh. | `emote.rs` |
+| Pendulum physics: the first segment drives `var_lrm`, the second `var_lr` (they were swapped). | `runtime.rs` |
+| The desktop player draws the mesh chain and gives a plain quad under it a grid. | `eluna_player` |
+
+Checked against the original `emotedriver.dll` under Wine on きまぐれテンプテーション2 (per-draw vertices and physics variables, two poses).
 
 ## Testing
 

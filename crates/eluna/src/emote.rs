@@ -104,13 +104,14 @@ pub struct EmoteMeshPatch {
 
 /// A mesh deformation and the coordinate frame in which its domain is authored.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct MeshChainEntry {
-    patch: EmoteMeshPatch,
-    transform: [f32; 6],
+pub struct MeshChainEntry {
+    pub patch: EmoteMeshPatch,
+    pub transform: [f32; 6],
 }
 
 impl MeshChainEntry {
-    fn warp_world_point(&self, point: [f32; 2]) -> Option<[f32; 2]> {
+    /// Moves a world point the way this mesh moves its owner's frame.
+    pub fn warp_world_point(&self, point: [f32; 2]) -> Option<[f32; 2]> {
         let m = self.transform;
         let inv = affine_inverse_linear(m)?;
         let local = apply_linear4(inv, [point[0] - m[4], point[1] - m[5]]);
@@ -379,6 +380,11 @@ pub struct EmoteStaticSprite {
     pub uv_right: f32,
     pub uv_bottom: f32,
     pub mesh: Option<EmoteMeshPatch>,
+    /// Meshes of the ancestor layers, outermost first. A renderer moves each
+    /// vertex through them, innermost first, after `world_transform`: each
+    /// mesh bends its descendants in its own frame. Even a sprite without
+    /// `mesh` bends then, so it needs inner vertices.
+    pub mesh_chain: Vec<MeshChainEntry>,
     pub draw_frame_info: EmoteDrawFrameInfo,
 }
 
@@ -3044,6 +3050,7 @@ fn build_sprite(
         uv_right: (icon.left + width) / texture.width as f32,
         uv_bottom: (icon.top + height) / texture.height as f32,
         mesh: ctx.mesh_patch,
+        mesh_chain: ctx.mesh_chain.as_ref().clone(),
         draw_frame_info: draw_frame_info(label, &ctx),
     })
 }
@@ -3093,6 +3100,7 @@ fn build_feedback_history_sprite(
         uv_right: if width < 0.0 { 0.0 } else { 1.0 },
         uv_bottom: if height < 0.0 { 0.0 } else { 1.0 },
         mesh: None,
+        mesh_chain: Vec::new(),
         draw_frame_info: state.draw_frame_info.clone(),
     })
 }
@@ -3271,9 +3279,10 @@ fn apply_mesh_sync_child_state(
     sync: MeshSyncChildState,
     inherit_mask: i64,
 ) {
-    let Some(mut coord) = state.coord else {
-        return;
-    };
+    // A frame without a coordinate sits at the origin, and the parent's mesh
+    // still moves it there: the face group of the kimaten2 models has no
+    // coordinate, and only this way follows the head's up/down mesh.
+    let mut coord = state.coord.unwrap_or([0.0; 3]);
 
     // sub_10335500 selects XY for coordinate==0 and XZ otherwise.
     let use_xz = sync.coordinate.unwrap_or(0) != 0;
@@ -4818,18 +4827,17 @@ fn travel_layer_at(
         ctx.mesh_division_x,
         ctx.mesh_division_y,
     );
-    let mut local_mesh_patch = None;
     let mut draw_ctx = ctx.clone();
     let mut child_ctx = ctx.clone();
     let sync_child_shape = (ctx.mesh_sync_child & 0x8) != 0;
-    // A mesh layer without the shape-sync bit (meshSyncChildMask & 8) does not
-    // pass any mesh down to its children, including the one it inherited.
-    // Before, kimaten2's crown (a child of the front-hair mesh, which has
-    // mask 0) got the hair's patch sampled in its own small frame, so it
-    // bent and moved with the hair sway; in the original it stays still.
-    if ctx.mesh_transform == 1 && !sync_child_shape {
-        child_ctx.mesh_patch = None;
-    }
+    // `mesh_patch` holds this layer's own meshes only. An ancestor's mesh
+    // reaches descendants through `mesh_chain`, which warps in that
+    // ancestor's frame. Summing patches of different layers into one, as
+    // before, sampled each in the wrong frame: in tilted poses parts drifted
+    // 10 to 50 px from the original, and kimaten2's crown bobbed with the
+    // front-hair sway.
+    draw_ctx.mesh_patch = None;
+    child_ctx.mesh_patch = None;
     let layer_mesh_parameter = if sync_child_shape {
         layer_parameter_id(&layer, parameter_table)
     } else {
@@ -4846,7 +4854,6 @@ fn travel_layer_at(
     }
     if let Some(mesh_combinator) = mesh_combinator {
         if let Some(patch) = mesh_combinator.self_patch {
-            local_mesh_patch = combine_patch(local_mesh_patch, patch);
             draw_ctx.mesh_patch = combine_patch(draw_ctx.mesh_patch.take(), patch);
             if sync_child_shape {
                 child_ctx.mesh_patch = combine_patch(child_ctx.mesh_patch.take(), patch);
@@ -4930,7 +4937,6 @@ fn travel_layer_at(
                 domain: mesh.domain,
                 control_points: mesh.control_points,
             };
-            local_mesh_patch = combine_patch(local_mesh_patch, mesh);
             draw_ctx.mesh_patch = combine_patch(draw_ctx.mesh_patch.take(), mesh);
             if sync_child_shape {
                 child_ctx.mesh_patch = combine_patch(child_ctx.mesh_patch.take(), mesh);
@@ -5123,9 +5129,11 @@ fn travel_layer_at(
     let native_mesh_chain_active =
         ctx.mesh_transform == 1 && (ctx.mesh_sync_child & 0x8) != 0;
     let native_mesh_chain_patch = if native_mesh_chain_active {
-        // The chain already contains ancestor patches. Adding the cumulative
-        // drawable patch here would apply those deformations a second time.
-        local_mesh_patch.filter(|patch| patch.domain.is_some()).map(|patch| MeshChainEntry {
+        // What this layer passes to its children: its own patch plus the
+        // meshCombinator child deltas. Its own patch alone left the delta
+        // combinators (head_UD, hair sway on kimaten2's head) out, so the
+        // hair and chest physics anchors were up to 13 px off the original.
+        child_ctx.mesh_patch.take().filter(|patch| patch.domain.is_some()).map(|patch| MeshChainEntry {
             patch,
             transform: draw_ctx.transform.as_array(),
         })
@@ -7371,6 +7379,7 @@ mod tests {
             uv_right: 1.0,
             uv_bottom: 1.0,
             mesh: None,
+            mesh_chain: Vec::new(),
             draw_frame_info: draw_frame_info(Some(label.to_owned()), &ctx),
         }
     }
@@ -8460,6 +8469,7 @@ mod tests {
             uv_right: 1.0,
             uv_bottom: 1.0,
             mesh: None,
+            mesh_chain: Vec::new(),
             draw_frame_info: draw_frame_info(None, &TravelContext::default()),
         };
         let b = compute_bounds(&[sprite]).unwrap();

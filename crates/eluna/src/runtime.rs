@@ -5233,8 +5233,11 @@ fn step_hair_physics_once(
     let d1 = sub_vec3(rest[1], state.bob[1]);
     // EPPendControl::step applies sub_1021A4F0 to each output first; the bend
     // post-process (sub_10202260) then offsets the already-shaped LR/LRM pair.
-    let mut var_lr = physics_output_response(-d0[0] * scale_x[0] * output_scale);
-    let mut var_lrm = physics_output_response(-d1[0] * scale_x[1] * output_scale);
+    // The first segment drives LR_M and the second LR: kimaten2's hair_LR
+    // and hair_LR_M read from the original's GetVariable match these to
+    // three decimals, and were swapped before.
+    let mut var_lrm = physics_output_response(-d0[0] * scale_x[0] * output_scale);
+    let mut var_lr = physics_output_response(-d1[0] * scale_x[1] * output_scale);
     let ud_disp = if ud_eft == 0 { d0[1] } else { d1[1] };
     let var_ud = physics_output_response(
         (state.ofs - ud_disp) * scale_y[ud_eft] * output_scale,
